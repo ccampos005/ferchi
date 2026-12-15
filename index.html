@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f3ee">
+  <title>Nosotras en días y recuerdos</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --ink:#423a3b; --muted:#8d8080; --rose:#bf777c; --rose-dark:#9e5b62; --rose-pale:#f7e9e7; --paper:#fffdfb; --line:#eee5df; --sage:#dce8dc; }
+    * { box-sizing:border-box }
+    body { margin:0; color:var(--ink); background:#f8f3ee; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    button,input,textarea { font:inherit }
+    button { cursor:pointer }
+    .hero { min-height:100vh; display:grid; grid-template-columns:1.02fr .98fr; background:#eee3db; }
+    .hero-photo { min-height:100vh; position:relative; overflow:hidden; }
+    .hero-photo img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; object-position:center 42%; }
+    .hero-photo:after { content:""; position:absolute; inset:45% 0 0; background:linear-gradient(transparent,#30262480); }
+    .photo-note { position:absolute; z-index:1; left:8%; bottom:7%; color:white; font-family:Georgia,serif; font-size:clamp(1.3rem,2.5vw,2.1rem); font-style:italic; text-shadow:0 1px 8px #0007; }
+    .hero-copy { padding:clamp(2.5rem,7vw,7rem); display:flex; flex-direction:column; justify-content:center; align-items:flex-start; }
+    .eyebrow { color:var(--rose-dark); font-size:.76rem; letter-spacing:.2em; text-transform:uppercase; font-weight:700; }
+    h1 { font-family:Georgia,"Times New Roman",serif; font-weight:400; font-size:clamp(3rem,6vw,6rem); line-height:1.02; margin:1.2rem 0; letter-spacing:-.045em; }
+    .dedication { max-width:34rem; font-family:Georgia,serif; font-size:clamp(1.05rem,1.5vw,1.3rem); line-height:1.85; color:#665b58; }
+    .open-button { border:0; color:white; background:var(--rose); border-radius:99px; padding:.95rem 1.55rem; margin-top:1.4rem; box-shadow:0 8px 20px #9e5b6230; }
+    .open-button:hover { background:var(--rose-dark); transform:translateY(-1px) }
+    .tiny-heart { color:var(--rose); margin-top:2.4rem; font-size:1.1rem; letter-spacing:.35em }
+    .memories { display:none; min-height:100vh; padding:3rem max(1.2rem,calc((100vw - 1120px)/2)) 5rem; }
+    .memories.visible { display:block; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:2rem; }
+    .back-button,.today-button,.nav-button { border:1px solid var(--line); background:var(--paper); color:var(--ink); border-radius:10px; padding:.65rem .9rem; }
+    .back-button:hover,.today-button:hover,.nav-button:hover { border-color:var(--rose); color:var(--rose-dark) }
+    .calendar-shell { background:var(--paper); border:1px solid var(--line); border-radius:22px; box-shadow:0 14px 50px #513d3010; overflow:hidden; }
+    .calendar-head { padding:1.5rem 1.7rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+    .calendar-head h2 { font:400 clamp(1.7rem,4vw,2.4rem) Georgia,serif; margin:0; }
+    .month-controls { display:flex; align-items:center; gap:.5rem; }
+    .nav-button { font-size:1.3rem; padding:.3rem .8rem; }
+    .weekdays,.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+    .weekdays { padding:0 1rem; color:var(--muted); font-size:.76rem; text-align:center; text-transform:uppercase; letter-spacing:.08em; }
+    .weekdays div { padding:.8rem .2rem; }
+    .calendar-grid { padding:0 1rem 1rem; }
+    .day { min-height:112px; padding:.55rem; border-top:1px solid var(--line); border-right:1px solid var(--line); background:transparent; text-align:left; color:var(--ink); position:relative; overflow:hidden; }
+    .day:nth-child(7n) { border-right:0 }
+    .day.empty { pointer-events:none; background:#fcfaf8 }
+    .day:not(.empty):hover { background:#fbf2ef }
+    .day.today .day-number { background:var(--rose); color:white; }
+    .day-number { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; font-size:.88rem; }
+    .day.has-memory:after { content:""; display:block; width:6px; height:6px; background:var(--rose); border-radius:50%; position:absolute; top:15px; right:12px; }
+    .day-thumb { width:100%; height:45px; margin-top:.35rem; object-fit:cover; border-radius:6px; }
+    .day-caption { display:block; margin-top:.28rem; font-size:.68rem; line-height:1.25; color:var(--rose-dark); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .helper { color:var(--muted); font-size:.85rem; text-align:center; margin:1rem 0 0; }
+    .search-panel { display:flex; gap:.7rem; align-items:center; margin:0 0 1rem; }
+    .search-panel input { flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); border-radius:10px; padding:.8rem 1rem; color:var(--ink); outline:none; }
+    .search-panel input:focus { border-color:var(--rose); box-shadow:0 0 0 3px #bf777c20; }
+    .search-results { display:none; background:var(--paper); border:1px solid var(--line); border-radius:14px; margin:-.3rem 0 1rem; overflow:hidden; }
+    .search-results.visible { display:block; }
+    .search-result { width:100%; display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.85rem 1rem; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--line); text-align:left; }
+    .search-result:last-child { border-bottom:0; }
+    .search-result:hover { background:#fbf2ef; }
+    .result-main { min-width:0; }
+    .result-title { display:block; font-weight:650; }
+    .result-sub { display:block; margin-top:.2rem; color:var(--muted); font-size:.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .result-date { color:var(--rose-dark); font-size:.82rem; white-space:nowrap; }
+    .no-results { padding:1rem; margin:0; color:var(--muted); }
+    .participant-list { display:flex; flex-wrap:wrap; gap:.45rem; margin:.55rem 0 .7rem; }
+    .participant-tag { display:inline-flex; align-items:center; gap:.4rem; background:var(--rose-pale); color:var(--rose-dark); border-radius:99px; padding:.38rem .65rem; font-size:.82rem; }
+    .participant-tag button { border:0; padding:0; color:inherit; background:transparent; font-size:1rem; line-height:1; }
+    .participant-entry { display:flex; gap:.5rem; }
+    .participant-entry input { flex:1; min-width:0; }
+    .participant-entry button { border:0; background:var(--sage); color:#45634b; border-radius:9px; padding:.65rem .9rem; }
+    .view-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:.7rem; margin-bottom:1.2rem; }
+    .view-gallery img { width:100%; height:190px; border-radius:11px; object-fit:cover; background:var(--rose-pale); }
+    .view-empty { color:var(--muted); margin:0 0 1rem; line-height:1.6; }
+    .view-detail { margin:1rem 0; }
+    .view-label { display:block; color:var(--rose-dark); font-size:.72rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; margin-bottom:.35rem; }
+    .view-place,.view-description { line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; margin:0; }
+    .view-description { font-family:Georgia,serif; color:#665b58; font-size:1.05rem; }
+    .view-participants { display:flex; flex-wrap:wrap; gap:.45rem; }
+    .view-actions { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1.3rem; border-top:1px solid var(--line); padding-top:1rem; }
+    .plus-button { border:0; border-radius:50%; width:56px; height:56px; background:var(--rose); color:white; font-size:2rem; line-height:1; box-shadow:0 6px 18px #9e5b6235; }
+    .plus-button:hover { background:var(--rose-dark); transform:scale(1.04); }
+    .sync-status { color:var(--muted); font-size:.8rem; text-align:center; min-height:1.2rem; margin:.7rem 0 0; }
+    .auth-backdrop { display:none; position:fixed; inset:0; z-index:8; background:#302b2bcc; padding:1rem; align-items:center; justify-content:center; }
+    .auth-backdrop.open { display:flex; }
+    .auth-card { width:min(430px,100%); background:var(--paper); border-radius:18px; padding:1.5rem; box-shadow:0 25px 90px #0004; }
+    .auth-card h2 { font:400 1.8rem Georgia,serif; margin:.2rem 0 .5rem; }
+    .auth-card p { color:var(--muted); font-size:.9rem; line-height:1.5; }
+    .modal-backdrop { display:none; position:fixed; inset:0; z-index:5; background:#302b2bcc; padding:1rem; overflow:auto; }
+    .modal-backdrop.open { display:flex; align-items:flex-start; justify-content:center; }
+    .modal { width:min(780px,100%); margin:auto; border-radius:20px; background:var(--paper); box-shadow:0 25px 90px #0004; overflow:hidden; }
+    .modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1.4rem 1.5rem 1rem; border-bottom:1px solid var(--line); }
+    .modal-header h2 { font:400 1.8rem Georgia,serif; margin:0; }
+    .close-button { border:0; background:none; color:var(--muted); font-size:1.7rem; line-height:1; }
+    .modal-body { padding:1.4rem 1.5rem 1.6rem; }
+    .photo-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:.7rem; margin-bottom:1.25rem; }
+    .photo-grid img { width:100%; height:150px; border-radius:10px; object-fit:cover; background:var(--rose-pale); }
+    .empty-photos { color:var(--muted); font-size:.92rem; margin:0 0 1rem; }
+    .field { display:block; margin:.85rem 0; color:#706563; font-size:.83rem; font-weight:600; }
+    .field input,.field textarea { display:block; width:100%; margin-top:.38rem; border:1px solid var(--line); border-radius:9px; padding:.75rem .85rem; background:white; color:var(--ink); outline:none; }
+    .field input:focus,.field textarea:focus { border-color:var(--rose); box-shadow:0 0 0 3px #bf777c20; }
+    .field textarea { min-height:140px; resize:vertical; line-height:1.55; }
+    .form-actions { display:flex; justify-content:space-between; align-items:center; gap:.7rem; margin-top:1rem; }
+    .form-actions-right { display:flex; gap:.6rem; }
+    .save-button,.delete-button { border:0; border-radius:9px; padding:.7rem 1rem; }
+    .save-button { background:var(--rose); color:white; }
+    .delete-button { background:#f4e8e6; color:#9f454d; }
+    .privacy-note { color:var(--muted); font-size:.76rem; margin:.7rem 0 0; }
+    @media(max-width:760px) {
+      .hero { grid-template-columns:1fr; grid-template-rows:56vh auto; }
+      .hero-photo { min-height:56vh; }
+      .hero-copy { padding:2.3rem 1.5rem 3rem; }
+      h1 { font-size:3.25rem; }
+      .memories { padding:1rem .55rem 3rem; }
+      .topbar { margin-bottom:1rem; }
+      .calendar-head { padding:1.1rem .8rem; }
+      .weekdays { padding:0 .3rem; font-size:.62rem; letter-spacing:0; }
+      .calendar-grid { padding:0 .3rem .5rem; }
+      .day { min-height:76px; padding:.3rem; }
+      .day-number { width:24px; height:24px; font-size:.78rem; }
+      .day.has-memory:after { top:11px; right:5px; }
+      .day-thumb { height:26px; }
+      .day-caption { display:none; }
+      .calendar-shell { border-radius:14px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero" id="cover">
+      <div class="hero-photo">
+        <img src="portada-amigas.jpeg" alt="Una foto de nosotras juntas">
+        <div class="photo-note"> ♡</div>
+      </div>
+      <div class="hero-copy">
+        <div class="eyebrow">TE AMO FERNANDA</div>
+        <h1>Nosotras en<br>días y recuerdos</h1>
+        <div class="dedication">Tú más que nadie, sabes lo valiosos que son los recuerdos y fotos para mí. Hice esto para ti como un símbolo de agradecimiento por compartir tantas cosas conmigo. Te amo y siempre será así.</div>
+        <button class="open-button" id="open-calendar">Memories <span aria-hidden="true">→</span></button>
+        <div class="tiny-heart" aria-hidden="true">♡　♡　♡</div>
+      </div>
+    </section>
+
+    <section class="memories" id="memories">
+      <div class="topbar">
+        <button class="back-button" id="back-cover">← Portada</button>
+        <div class="eyebrow">Nuestro álbum compartido</div>
+        <button class="today-button" id="auth-toggle" type="button">Iniciar sesión</button>
+      </div>
+      <div class="search-panel">
+        <input id="memory-search" type="search" placeholder="Buscar por lugar o participante…" aria-label="Buscar recuerdos por lugar o participante">
+        <button class="today-button" id="clear-search" type="button">Limpiar</button>
+      </div>
+      <div class="search-results" id="search-results" aria-live="polite"></div>
+      <div class="calendar-shell">
+        <div class="calendar-head">
+          <h2 id="month-label"></h2>
+          <div class="month-controls">
+            <button class="today-button" id="go-today">Hoy</button>
+            <button class="nav-button" id="previous-month" aria-label="Mes anterior">‹</button>
+            <button class="nav-button" id="next-month" aria-label="Mes siguiente">›</button>
+          </div>
+        </div>
+        <div class="weekdays" aria-hidden="true">
+          <div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+      </div>
+      <p class="helper">Elige cualquier día para guardar o volver a ver sus fotos, el lugar y la historia de ese momento.</p>
+      <p class="sync-status" id="sync-status" aria-live="polite">Conectando con el álbum…</p>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="memory-backdrop" role="presentation">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="memory-date">
+      <div class="modal-header">
+        <div><div class="eyebrow">Un día para recordar</div><h2 id="memory-date"></h2></div>
+        <button class="close-button" id="close-modal" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="memory-view">
+          <p class="view-empty" id="empty-view-message">Este día todavía no tiene un recuerdo. Puedes agregar fotos, lugar, participantes y la historia de lo que pasó.</p>
+          <div class="view-detail" id="view-title-block" hidden><span class="view-label">Título</span><p class="view-place" id="view-title"></p></div>
+          <div id="view-photos" class="view-gallery"></div>
+          <div class="view-detail" id="view-place-block" hidden><span class="view-label">Lugar</span><p class="view-place" id="view-place"></p></div>
+          <div class="view-detail" id="view-participants-block" hidden><span class="view-label">Participantes</span><div class="view-participants" id="view-participants"></div></div>
+          <div class="view-detail" id="view-description-block" hidden><span class="view-label">La historia de ese día</span><p class="view-description" id="view-description"></p></div>
+          <div class="view-actions">
+            <button type="button" class="back-button" id="edit-memory">Editar recuerdo</button>
+            <button type="button" class="plus-button" id="add-memory" aria-label="Agregar recuerdo">+</button>
+          </div>
+        </div>
+        <form id="memory-form" hidden>
+          <div id="form-photo-grid" class="photo-grid"></div>
+          <p class="empty-photos" id="empty-photos">Todavía no hay fotos para este día. Puedes agregar las que quieras.</p>
+          <label class="field">Agregar fotos
+            <input id="photo-input" type="file" accept="image/*" multiple>
+          </label>
+          <label class="field">Título del recuerdo
+            <input id="title-input" type="text" maxlength="100" placeholder="Ej. Nuestro paseo improvisado">
+          </label>
+          <label class="field">Lugar
+            <input id="place-input" type="text" maxlength="160" placeholder="¿Dónde fue?">
+          </label>
+          <div class="field">Participantes
+            <div id="participant-list" class="participant-list"></div>
+            <div class="participant-entry">
+              <input id="participant-input" type="text" maxlength="60" placeholder="Escribe un nombre y presiona Enter o +">
+              <button id="add-participant" type="button" aria-label="Agregar participante">+</button>
+            </div>
+            <small style="display:block;color:var(--muted);font-weight:400;margin-top:.35rem">Puedes agregar varias personas. Después podrás buscarlas aquí.</small>
+          </div>
+          <label class="field">La historia de ese día
+            <textarea id="description-input" placeholder="Escribe aquí todo lo que quieras recordar: qué pasó, las cosas graciosas, lo que dijeron..."></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="button" class="delete-button" id="delete-memory">Borrar este recuerdo</button>
+            <div class="form-actions-right"><button type="button" class="back-button" id="cancel-modal">Cancelar</button><button class="save-button" type="submit">Guardar recuerdo</button></div>
+          </div>
+          <p class="privacy-note">Los recuerdos se guardan en este navegador y en este dispositivo.</p>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="auth-backdrop" id="auth-backdrop" role="presentation">
+    <form class="auth-card" id="auth-form" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <div class="eyebrow">Edición privada</div>
+      <h2 id="auth-title">Inicia sesión</h2>
+      <p>Solo la cuenta autorizada puede agregar, editar o borrar recuerdos. Cualquiera con el enlace puede verlos.</p>
+      <label class="field">Correo electrónico<input id="auth-email" type="email" autocomplete="username" required></label>
+      <label class="field">Contraseña<input id="auth-password" type="password" autocomplete="current-password" required></label>
+      <div class="form-actions-right" style="justify-content:flex-end"><button class="back-button" type="button" id="close-auth">Cancelar</button><button class="save-button" type="submit">Entrar</button></div>
+      <p class="privacy-note" id="auth-message" role="status"></p>
+    </form>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://abfqqqxgdbmgocwbjtzd.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_pZZNNjySXCU37vz5z9AISw_1FgqXMMD';
+    const OWNER_EMAIL = 'cynthi.090606@gmail.com';
+    const PHOTO_BUCKET = 'memory-photos';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const weekdayNames = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+    let shownMonth = new Date();
+    let selectedDate = '';
+    let draftParticipants = [];
+    let memories = {};
+    let currentUser = null;
+    const isEditor = () => currentUser?.email?.toLowerCase() === OWNER_EMAIL.toLowerCase();
+    const photoUrl = photo => typeof photo === 'string' ? photo : (photo?.url || '');
+    function setSyncStatus(message) { document.querySelector('#sync-status').textContent = message; }
+    function explainError(error) {
+      const message = error?.message || String(error);
+      if (/fetch|network|load failed/i.test(message)) return 'No se pudo conectar. Revisa tu conexión y que el proyecto de Supabase esté activo.';
+      if (/row-level|policy|permission|not allowed/i.test(message)) return 'Faltan permisos. Revisa que hayas ejecutado supabase-setup.sql.';
+      if (/size|payload|too large|413/i.test(message)) return 'La foto supera el límite de tamaño configurado para este proyecto.';
+      return message;
+    }
+    async function loadMemories() {
+      setSyncStatus('Cargando recuerdos…');
+      const { data, error } = await supabaseClient.from('memories').select('*').order('date');
+      if (error) throw error;
+      memories = Object.fromEntries((data || []).map(row => [row.date, {
+        title:row.title || '', place:row.place || '', description:row.description || '',
+        participants:row.participants || [], photos:row.photos || []
+      }]));
+      renderCalendar();
+      renderSearchResults();
+      setSyncStatus('Recuerdos sincronizados desde la nube.');
+    }
+    async function saveMemory(date) {
+      const memory = memories[date];
+      if (!memory) {
+        const { error } = await supabaseClient.from('memories').delete().eq('date', date);
+        if (error) throw error;
+        return;
+      }
+      const files = [...document.querySelector('#photo-input').files];
+      const uploaded = [];
+      for (const file of files) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-');
+        const path = `${date}/${crypto.randomUUID()}-${safeName}`;
+        const { error:uploadError } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, {
+          cacheControl:'3600', upsert:false, contentType:file.type || 'application/octet-stream'
+        });
+        if (uploadError) throw uploadError;
+        const { data } = supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path);
+        uploaded.push({ path, url:data.publicUrl });
+      }
+      memory.photos = [...(memory.photos || []), ...uploaded];
+      const { error } = await supabaseClient.from('memories').upsert({
+        date, title:memory.title, place:memory.place, description:memory.description,
+        participants:memory.participants, photos:memory.photos, updated_at:new Date().toISOString()
+      }, { onConflict:'date' });
+      if (error) throw error;
+    }
+    async function deleteMemoryFromCloud(date) {
+      const paths = (memories[date]?.photos || []).map(photo => photo?.path).filter(Boolean);
+      if (paths.length) {
+        const { error:storageError } = await supabaseClient.storage.from(PHOTO_BUCKET).remove(paths);
+        if (storageError) throw storageError;
+      }
+      const { error } = await supabaseClient.from('memories').delete().eq('date', date);
+      if (error) throw error;
+    }
+    function refreshAuthButton() {
+      document.querySelector('#auth-toggle').textContent = isEditor() ? 'Cerrar sesión' : 'Iniciar sesión';
+    }
+    function dateKey(year, month, day) {
+      return `${year}-${String(month + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    }
+    function prettyDate(key) {
+      const [year, month, day] = key.split('-').map(Number);
+      const date = new Date(year, month - 1, day);
+      return `${weekdayNames[date.getDay()]}, ${day} de ${monthNames[month - 1]} de ${year}`;
+    }
+    function renderCalendar() {
+      const year = shownMonth.getFullYear();
+      const month = shownMonth.getMonth();
+      document.querySelector('#month-label').textContent = `${monthNames[month][0].toUpperCase()}${monthNames[month].slice(1)} ${year}`;
+      const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const today = new Date();
+      const todayKey = dateKey(today.getFullYear(), today.getMonth(), today.getDate());
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) cells.push('<div class="day empty" aria-hidden="true"></div>');
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = dateKey(year, month, day);
+        const memory = memories[key];
+        const classes = ['day', memory ? 'has-memory' : '', key === todayKey ? 'today' : ''].filter(Boolean).join(' ');
+        const thumb = memory?.photos?.[0] ? `<img class="day-thumb" src="${escapeHtml(photoUrl(memory.photos[0]))}" alt="" loading="lazy">` : '';
+        const caption = memory ? `<span class="day-caption">${escapeHtml(memory.title || memory.place || 'Ver recuerdo')}</span>` : '';
+        cells.push(`<button class="${classes}" type="button" data-date="${key}" aria-label="${day} de ${monthNames[month]}${memory ? ', tiene un recuerdo' : ', agregar recuerdo'}"><span class="day-number">${day}</span>${thumb}${caption}</button>`);
+      }
+      document.querySelector('#calendar-grid').innerHTML = cells.join('');
+    }
+    function renderParticipants() {
+      const list = document.querySelector('#participant-list');
+      list.innerHTML = draftParticipants.map((name, index) => `<span class="participant-tag">${escapeHtml(name)}<button type="button" data-remove-participant="${index}" aria-label="Quitar ${escapeHtml(name)}">×</button></span>`).join('');
+    }
+    function addParticipant() {
+      const input = document.querySelector('#participant-input');
+      const names = input.value.split(',').map(name => name.trim()).filter(Boolean);
+      for (const name of names) {
+        if (!draftParticipants.some(existing => existing.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) draftParticipants.push(name);
+      }
+      input.value = '';
+      renderParticipants();
+      input.focus();
+    }
+    function renderSearchResults() {
+      const query = document.querySelector('#memory-search').value.trim().toLocaleLowerCase('es');
+      const box = document.querySelector('#search-results');
+      if (!query) { box.classList.remove('visible'); box.innerHTML = ''; return; }
+      const matches = Object.entries(memories).filter(([, memory]) => {
+        const searchable = [memory.place || '', ...(memory.participants || [])].join(' ').toLocaleLowerCase('es');
+        return searchable.includes(query);
+      }).sort(([dateA], [dateB]) => dateB.localeCompare(dateA));
+      box.classList.add('visible');
+      if (!matches.length) { box.innerHTML = '<p class="no-results">No encontramos recuerdos con ese lugar o participante.</p>'; return; }
+      box.innerHTML = matches.map(([date, memory]) => {
+        const summary = [memory.place, (memory.participants || []).join(', ')].filter(Boolean).join(' · ');
+        return `<button class="search-result" type="button" data-result-date="${date}"><span class="result-main"><span class="result-title">${escapeHtml(memory.title || 'Recuerdo')}</span><span class="result-sub">${escapeHtml(summary || 'Sin lugar ni participantes')}</span></span><span class="result-date">${escapeHtml(date)}</span></button>`;
+      }).join('');
+    }
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    }
+    function openMemory(key) {
+      selectedDate = key;
+      const memory = memories[key] || { title:'', place:'', description:'', photos:[] };
+      document.querySelector('#memory-date').textContent = prettyDate(key);
+      document.querySelector('#title-input').value = memory.title || '';
+      document.querySelector('#place-input').value = memory.place || '';
+      document.querySelector('#description-input').value = memory.description || '';
+      draftParticipants = [...(memory.participants || [])];
+      renderParticipants();
+      document.querySelector('#participant-input').value = '';
+      document.querySelector('#photo-input').value = '';
+      drawPhotos(memory.photos || []);
+      drawMemoryView(memory);
+      document.querySelector('#memory-view').hidden = false;
+      document.querySelector('#memory-form').hidden = true;
+      document.querySelector('#delete-memory').hidden = !memories[key];
+      document.querySelector('#memory-backdrop').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+    function drawPhotos(photos) {
+      document.querySelector('#form-photo-grid').innerHTML = photos.map((photo, index) => `<img src="${escapeHtml(photoUrl(photo))}" alt="Foto ${index + 1} del recuerdo">`).join('');
+      document.querySelector('#empty-photos').hidden = photos.length > 0;
+    }
+    function drawMemoryView(memory) {
+      const photos = memory.photos || [];
+      const participants = memory.participants || [];
+      document.querySelector('#view-photos').innerHTML = photos.map((photo, index) => `<img src="${escapeHtml(photoUrl(photo))}" alt="Foto ${index + 1} del recuerdo">`).join('');
+      document.querySelector('#empty-view-message').hidden = Boolean(memory.title || memory.place || memory.description || photos.length || participants.length);
+      document.querySelector('#view-title').textContent = memory.title || '';
+      document.querySelector('#view-title-block').hidden = !memory.title;
+      document.querySelector('#view-place').textContent = memory.place || '';
+      document.querySelector('#view-place-block').hidden = !memory.place;
+      document.querySelector('#view-participants').innerHTML = participants.map(name => `<span class="participant-tag">${escapeHtml(name)}</span>`).join('');
+      document.querySelector('#view-participants-block').hidden = participants.length === 0;
+      document.querySelector('#view-description').textContent = memory.description || '';
+      document.querySelector('#view-description-block').hidden = !memory.description;
+      document.querySelector('#edit-memory').hidden = !memories[selectedDate] || !isEditor();
+      document.querySelector('#add-memory').hidden = Boolean(memories[selectedDate]) || !isEditor();
+      if (!isEditor() && !memories[selectedDate]) document.querySelector('#empty-view-message').textContent = 'Este día todavía no tiene un recuerdo.';
+      else if (isEditor() && !memories[selectedDate]) document.querySelector('#empty-view-message').textContent = 'Este día todavía no tiene un recuerdo. Pulsa + para agregar fotos y contar la historia.';
+    }
+    function enterEditMode() {
+      if (!isEditor()) return;
+      document.querySelector('#memory-view').hidden = true;
+      document.querySelector('#memory-form').hidden = false;
+    }
+    function returnToViewMode() {
+      const memory = memories[selectedDate] || { title:'', place:'', description:'', photos:[] };
+      document.querySelector('#memory-form').reset();
+      document.querySelector('#title-input').value = memory.title || '';
+      document.querySelector('#place-input').value = memory.place || '';
+      document.querySelector('#description-input').value = memory.description || '';
+      draftParticipants = [...(memory.participants || [])];
+      renderParticipants();
+      drawPhotos(memory.photos || []);
+      document.querySelector('#memory-view').hidden = false;
+      document.querySelector('#memory-form').hidden = true;
+    }
+    function closeMemory() {
+      document.querySelector('#memory-backdrop').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+    document.querySelector('#open-calendar').addEventListener('click', () => {
+      document.querySelector('#cover').style.display = 'none';
+      document.querySelector('#memories').classList.add('visible');
+      window.scrollTo(0,0);
+      renderCalendar();
+    });
+    document.querySelector('#back-cover').addEventListener('click', () => {
+      document.querySelector('#memories').classList.remove('visible');
+      document.querySelector('#cover').style.display = 'grid';
+      window.scrollTo(0,0);
+    });
+    document.querySelector('#previous-month').addEventListener('click', () => { shownMonth.setMonth(shownMonth.getMonth() - 1); renderCalendar(); });
+    document.querySelector('#next-month').addEventListener('click', () => { shownMonth.setMonth(shownMonth.getMonth() + 1); renderCalendar(); });
+    document.querySelector('#go-today').addEventListener('click', () => { shownMonth = new Date(); renderCalendar(); });
+    document.querySelector('#calendar-grid').addEventListener('click', event => {
+      const day = event.target.closest('[data-date]');
+      if (day) openMemory(day.dataset.date);
+    });
+    document.querySelector('#memory-search').addEventListener('input', renderSearchResults);
+    document.querySelector('#clear-search').addEventListener('click', () => {
+      document.querySelector('#memory-search').value = '';
+      renderSearchResults();
+    });
+    document.querySelector('#search-results').addEventListener('click', event => {
+      const result = event.target.closest('[data-result-date]');
+      if (!result) return;
+      const [year, month] = result.dataset.resultDate.split('-').map(Number);
+      shownMonth = new Date(year, month - 1, 1);
+      renderCalendar();
+      openMemory(result.dataset.resultDate);
+    });
+    document.querySelector('#add-participant').addEventListener('click', addParticipant);
+    document.querySelector('#participant-input').addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addParticipant(); }
+    });
+    document.querySelector('#participant-list').addEventListener('click', event => {
+      const remove = event.target.closest('[data-remove-participant]');
+      if (!remove) return;
+      draftParticipants.splice(Number(remove.dataset.removeParticipant), 1);
+      renderParticipants();
+    });
+    document.querySelector('#close-modal').addEventListener('click', closeMemory);
+    document.querySelector('#add-memory').addEventListener('click', enterEditMode);
+    document.querySelector('#edit-memory').addEventListener('click', enterEditMode);
+    document.querySelector('#cancel-modal').addEventListener('click', returnToViewMode);
+    document.querySelector('#memory-backdrop').addEventListener('click', event => { if (event.target.id === 'memory-backdrop') closeMemory(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMemory(); });
+    document.querySelector('#auth-toggle').addEventListener('click', async () => {
+      if (isEditor()) {
+        await supabaseClient.auth.signOut();
+        currentUser = null;
+        refreshAuthButton();
+        if (selectedDate) drawMemoryView(memories[selectedDate] || { photos:[] });
+        setSyncStatus('Sesión cerrada. El álbum sigue disponible para ver.');
+      } else {
+        document.querySelector('#auth-message').textContent = '';
+        document.querySelector('#auth-email').value = OWNER_EMAIL;
+        document.querySelector('#auth-password').value = '';
+        document.querySelector('#auth-backdrop').classList.add('open');
+      }
+    });
+    document.querySelector('#close-auth').addEventListener('click', () => document.querySelector('#auth-backdrop').classList.remove('open'));
+    document.querySelector('#auth-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const message = document.querySelector('#auth-message');
+      message.textContent = 'Verificando…';
+      const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email:document.querySelector('#auth-email').value.trim(),
+        password:document.querySelector('#auth-password').value
+      });
+      if (error) { message.textContent = `No se pudo iniciar sesión: ${explainError(error)}`; return; }
+      if (data.user?.email?.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
+        await supabaseClient.auth.signOut();
+        message.textContent = `Esta cuenta no tiene permisos. Inicia sesión con ${OWNER_EMAIL}.`;
+        return;
+      }
+      currentUser = data.user;
+      refreshAuthButton();
+      document.querySelector('#auth-backdrop').classList.remove('open');
+      if (selectedDate) drawMemoryView(memories[selectedDate] || { photos:[] });
+      setSyncStatus('Sesión iniciada. Ya puedes agregar y editar recuerdos.');
+    });
+    document.querySelector('#memory-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!isEditor()) { alert('Inicia sesión con la cuenta autorizada para editar.'); return; }
+      const existing = memories[selectedDate] || { photos:[] };
+      const memory = {
+        title: document.querySelector('#title-input').value.trim(),
+        place: document.querySelector('#place-input').value.trim(),
+        description: document.querySelector('#description-input').value.trim(),
+        participants: [...draftParticipants],
+        photos: [...(existing.photos || [])]
+      };
+      if (!memory.title && !memory.place && !memory.description && memory.photos.length === 0 && memory.participants.length === 0 && !document.querySelector('#photo-input').files.length) {
+        delete memories[selectedDate];
+      } else {
+        memories[selectedDate] = memory;
+      }
+      const saveButton = document.querySelector('#memory-form .save-button');
+      saveButton.disabled = true;
+      saveButton.textContent = 'Guardando…';
+      setSyncStatus('Subiendo fotos y guardando en la nube…');
+      try {
+        await saveMemory(selectedDate);
+        await loadMemories();
+        openMemory(selectedDate);
+      } catch (error) {
+        alert(`No se pudo guardar: ${explainError(error)}`);
+        setSyncStatus('No se pudieron guardar los cambios.');
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = 'Guardar recuerdo';
+      }
+    });
+    document.querySelector('#delete-memory').addEventListener('click', async () => {
+      if (!confirm('¿Borrar todas las fotos y el texto de este día?')) return;
+      try {
+        await deleteMemoryFromCloud(selectedDate);
+        delete memories[selectedDate];
+        renderCalendar(); renderSearchResults(); openMemory(selectedDate);
+        setSyncStatus('Recuerdo borrado de la nube.');
+      } catch (error) { alert(`No se pudo borrar: ${explainError(error)}`); }
+    });
+    (async function initializeAlbum() {
+      renderCalendar();
+      refreshAuthButton();
+      const { data:{ session } } = await supabaseClient.auth.getSession();
+      currentUser = session?.user || null;
+      refreshAuthButton();
+      try { await loadMemories(); }
+      catch (error) { setSyncStatus(`No se pudo cargar el álbum: ${explainError(error)}. Ejecuta supabase-setup.sql en el SQL Editor.`); }
+    })();
+  </script>
+</body>
+</html>
